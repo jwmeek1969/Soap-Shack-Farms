@@ -1,0 +1,13 @@
+[gd_resource type="StandardMaterial3D" format=3 uid="uid://b52tfe7gk2vbl"]
+
+[ext_resource type="Texture2D" uid="uid://benm0h2ktm3w6" path="res://Assets/Textures/Terrain/Grass/grass_albedo.png" id="1_i6apx"]
+[ext_resource type="Texture2D" uid="uid://cgl8ugi0u0r52" path="res://Assets/Textures/Terrain/Grass/grass_normal.png" id="2_jokib"]
+[ext_resource type="Texture2D" uid="uid://bxrvft30ut1ot" path="res://Assets/Textures/Terrain/Grass/grass_roughness.png" id="3_5ixky"]
+
+[resource]
+albedo_texture = ExtResource("1_i6apx")
+roughness_texture = ExtResource("3_5ixky")
+normal_enabled = true
+normal_texture = ExtResource("2_jokib")
+uv1_triplanar = true
+uv1_world_triplanar = true

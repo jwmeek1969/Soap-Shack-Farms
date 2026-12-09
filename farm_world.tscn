@@ -1,0 +1,85 @@
+[gd_scene format=3 uid="uid://cpniw6lq12abk"]
+
+[ext_resource type="Material" uid="uid://b52tfe7gk2vbl" path="res://Assets/Materials/Grass.tres" id="1_r32ws"]
+[ext_resource type="Script" uid="uid://mok2khrb632b" path="res://Player.cs" id="1_yhx3a"]
+[ext_resource type="Script" uid="uid://1q0p27nb48ep" path="res://Terrain.cs" id="5_g52mw"]
+
+[sub_resource type="BoxMesh" id="BoxMesh_mko3d"]
+size = Vector3(200, 1, 200)
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_mko3d"]
+size = Vector3(200, 1, 200)
+
+[sub_resource type="ProceduralSkyMaterial" id="ProceduralSkyMaterial_fn3vx"]
+sky_top_color = Color(0.25882354, 0.48235294, 0.70980394, 1)
+sky_horizon_color = Color(0.72156864, 0.8509804, 0.9411765, 1)
+ground_bottom_color = Color(0.34509805, 0.4862745, 0.23529412, 1)
+ground_horizon_color = Color(0.65882355, 0.7058824, 0.6039216, 1)
+
+[sub_resource type="Sky" id="Sky_q3ci3"]
+sky_material = SubResource("ProceduralSkyMaterial_fn3vx")
+
+[sub_resource type="Environment" id="Environment_4547p"]
+background_mode = 2
+sky = SubResource("Sky_q3ci3")
+ambient_light_source = 3
+
+[sub_resource type="CapsuleShape3D" id="CapsuleShape3D_mko3d"]
+radius = 0.3
+height = 1.8
+
+[sub_resource type="BoxMesh" id="BoxMesh_4547p"]
+size = Vector3(1, 2, 1)
+
+[node name="FarmWorld" type="Node3D" unique_id=75854846]
+
+[node name="Ground" type="StaticBody3D" parent="." unique_id=585132319]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.5, 0)
+
+[node name="MeshInstance3D" type="MeshInstance3D" parent="Ground" unique_id=1288442539]
+visible = false
+material_override = ExtResource("1_r32ws")
+mesh = SubResource("BoxMesh_mko3d")
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="Ground" unique_id=334991481]
+shape = SubResource("BoxShape3D_mko3d")
+disabled = true
+
+[node name="Sunlight" type="DirectionalLight3D" parent="." unique_id=423592372]
+transform = Transform3D(0.8660254, -0.35355338, 0.35355338, 0, 0.70710677, 0.70710677, -0.5, -0.6123724, 0.6123724, 0, 0, 0)
+shadow_enabled = true
+
+[node name="WorldEnvironment" type="WorldEnvironment" parent="." unique_id=1992838088]
+environment = SubResource("Environment_4547p")
+
+[node name="Player" type="CharacterBody3D" parent="." unique_id=1308247934]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.1, 5)
+script = ExtResource("1_yhx3a")
+_walkingSpeed = 5.0
+_runningSpeed = 30.0
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="Player" unique_id=1861514395]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.9, 0)
+shape = SubResource("CapsuleShape3D_mko3d")
+
+[node name="PlayerCamera" type="Camera3D" parent="Player" unique_id=653420866]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.65, 0)
+current = true
+
+[node name="MovementTestMarker" type="MeshInstance3D" parent="." unique_id=76931764]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1, -5)
+mesh = SubResource("BoxMesh_4547p")
+
+[node name="Buildings" type="Node3D" parent="." unique_id=2121743389]
+
+[node name="Pastures" type="Node3D" parent="." unique_id=91423644]
+
+[node name="Vegetation" type="Node3D" parent="." unique_id=1569602226]
+
+[node name="Animals" type="Node3D" parent="." unique_id=621349448]
+
+[node name="FarmEquipment" type="Node3D" parent="." unique_id=159493612]
+
+[node name="Terrain" type="Node3D" parent="." unique_id=516417036]
+script = ExtResource("5_g52mw")
+_resolution = 500

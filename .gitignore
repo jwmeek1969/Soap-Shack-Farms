@@ -1,0 +1,52 @@
+
+# ==========================================
+# Soap Shack Farms - Git Ignore Configuration
+# ==========================================
+
+# Godot 4 generated files
+.godot/
+/android/
+
+# JetBrains Rider settings
+.idea/
+*.sln.iml
+*.DotSettings.user
+
+# .NET generated build files
+bin/
+obj/
+.vs/
+*.user
+*.suo
+
+# macOS temporary files
+.DS_Store
+.AppleDouble
+.LSOverride
+
+# Windows temporary files
+Thumbs.db
+Desktop.ini
+
+# Local backup files
+farm_world_backup.tscn
+*.bak
+*.backup
+*.tmp
+
+# Generated game exports
+/Builds/
+/Exports/
+
+# Logs
+*.log
+
+# Private configuration and credentials
+.env
+.env.*
+!.env.example
+*.pfx
+*.p12
+*.pem
+*.key
+/export_credentials.cfg
