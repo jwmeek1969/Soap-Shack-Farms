@@ -1,4 +1,3 @@
-
 using Godot;
 // Provides tools for measuring code execution time.
 using System.Diagnostics;
@@ -22,29 +21,24 @@ public partial class Terrain : Node3D
     // without having to rewrite our terrain generation code.
 
     // Total width and length of our terrain in meters.
-    [Export]
-    private int _terrainSize = 200;
+    [Export] private int _terrainSize = 200;
 
     // Number of terrain grid sections along each axis.
     // Higher resolution creates more detailed terrain,
     // but requires more processing power.
-    [Export]
-    private int _resolution = 200;
+    [Export] private int _resolution = 200;
 
     // Controls the vertical scale of our hills.
     // Higher values create taller hills and deeper valleys.
-    [Export]
-    private float _heightMultiplier = 8.0f;
+    [Export] private float _heightMultiplier = 8.0f;
 
     // Controls how frequently the terrain elevation changes.
     // Lower values generally create wider, smoother hills.
-    [Export]
-    private float _noiseFrequency = 0.025f;
+    [Export] private float _noiseFrequency = 0.025f;
 
     // Controls the procedural noise pattern.
     // Using the same seed and settings produces the same terrain.
-    [Export]
-    private int _seed = 12345;
+    [Export] private int _seed = 12345;
 
 
     // =========================================================
@@ -53,18 +47,15 @@ public partial class Terrain : Node3D
 
     // Distance from the center of the farm that remains flat.
     // A radius of 35 meters creates a 70-meter-wide farmyard.
-    [Export]
-    private float _flatAreaRadius = 35.0f;
+    [Export] private float _flatAreaRadius = 35.0f;
 
     // Distance over which the flat farmyard gradually
     // transitions into the surrounding natural hills.
-    [Export]
-    private float _transitionWidth = 20.0f;
+    [Export] private float _transitionWidth = 20.0f;
 
     // Elevation of our flat building area.
     // Zero places the farmyard at Y = 0.
-    [Export]
-    private float _flatAreaHeight = 0.0f;
+    [Export] private float _flatAreaHeight = 0.0f;
 
 
     // =========================================================
@@ -89,7 +80,7 @@ public partial class Terrain : Node3D
 
         // Start measuring terrain generation time.
         Stopwatch terrainTimer = Stopwatch.StartNew();
-        
+
         // Print our terrain settings to the Godot Output panel.
         // The $ symbol allows us to insert variables into strings.
         // This is called string interpolation.
@@ -109,230 +100,57 @@ public partial class Terrain : Node3D
         // SECTION 4: PREPARE THE VERTEX ARRAY
         // =====================================================
         //
-        // A vertex is a point in 3D space.
-        // Our terrain is constructed from thousands of vertices.
-        //
-        // Vector3 stores three coordinates:
-        // X = horizontal position
-        // Y = vertical position (height)
-        // Z = horizontal position (depth)
-
-        // A grid with 200 sections needs 201 vertices per side.
+        // Calculate the number of vertices along each side.
         int verticesPerSide = _resolution + 1;
 
-        // Calculate the total number of vertices.
-        // 201 multiplied by 201 equals 40,401 vertices.
-        int totalVertices = verticesPerSide * verticesPerSide;
-
-        // Create an array capable of storing all our vertices.
-        // An array is a fixed-size collection of values.
-        Vector3[] vertices = new Vector3[totalVertices];
-
-        // Calculate the distance between neighboring vertices.
-        //
-        // (float) converts the integer into a floating-point
-        // number so division can preserve decimal values.
+        // Calculate the distance between vertices.
         float spacing = (float)_terrainSize / _resolution;
 
-        // Calculate half the terrain size.
-        // This allows us to center the terrain around (0, 0).
+        // Calculate half the terrain size for centering.
         float halfSize = _terrainSize / 2.0f;
 
 
-        // =====================================================
+        // ==================================================
         // SECTION 5: CONFIGURE PROCEDURAL NOISE
-        // =====================================================
-        //
-        // Procedural noise generates smoothly varying values.
-        // We use those values to create natural-looking hills
-        // instead of completely random elevations.
+        // ==================================================
 
-        // Create a new FastNoiseLite object.
-        FastNoiseLite noise = new FastNoiseLite();
-
-        // Set the seed controlling the terrain pattern.
-        noise.Seed = _seed;
-
-        // Set how frequently the elevation changes.
-        noise.Frequency = _noiseFrequency;
-
-        // Select a smooth noise algorithm for rolling hills.
-        noise.NoiseType = FastNoiseLite.NoiseTypeEnum.SimplexSmooth;
+        // Call our reusable noise configuration method.
+        FastNoiseLite noise = ConfigureNoise();
 
 
         // =====================================================
         // SECTION 6: GENERATE TERRAIN VERTICES
         // =====================================================
         //
-        // We use nested for loops to generate a 2D grid.
-        //
-        // The outer loop moves along the Z axis.
-        // The inner loop moves along the X axis.
-        //
-        // Each combination of X and Z creates one vertex.
+        // Generate and receive our completed vertex array.
+        Vector3[] vertices = GenerateVertices(
+            noise,
+            verticesPerSide,
+            spacing,
+            halfSize);
 
-        // Tracks our current position in the vertex array.
-        int index = 0;
+        // ==================================================
+        // SECTION 7: GENERATE TERRAIN TRIANGLES
+        // ==================================================
 
-        // Outer loop: generate each row of vertices.
-        for (int z = 0; z <= _resolution; z++)
-        {
-            // Inner loop: generate each vertex in the row.
-            for (int x = 0; x <= _resolution; x++)
-            {
-                // Convert grid coordinates into world coordinates.
-                // Subtracting halfSize centers our terrain.
-                float worldX = x * spacing - halfSize;
-                float worldZ = z * spacing - halfSize;
+        // Generate and receive our completed index array.
+        int[] indices = GenerateIndices(verticesPerSide);
 
-                // Generate the natural terrain elevation.
-                // Multiplying by heightMultiplier scales the hills.
-                float height = noise.GetNoise2D(worldX, worldZ)
-                               * _heightMultiplier;
+        // ==================================================
+        // SECTION 8: CALCULATE TRIANGLE COUNT
+        // ==================================================
 
-                // Pass the coordinates and original height
-                // into our custom FlattenBuildingArea method.
-                //
-                // The method returns a modified height.
-                // We assign that returned value back to height.
-                height = FlattenBuildingArea(
-                    worldX,
-                    worldZ,
-                    height
-                );
+        // Each triangle contains three vertex indices.
+        int totalTriangles = indices.Length / 3;
 
-                // Create a Vector3 containing the final coordinates.
-                // Store the vertex at the current array index.
-                vertices[index] = new Vector3(
-                    worldX,
-                    height,
-                    worldZ
-                );
-
-                // Move to the next position in the array.
-                // index++ is equivalent to index = index + 1.
-                index++;
-            }
-        }
-
-
-        // =====================================================
-        // SECTION 7: PREPARE TERRAIN TRIANGLES
-        // =====================================================
-        //
-        // Vertices alone do not create a visible surface.
-        // We must connect them together to create triangles.
-        //
-        // Each square in our terrain grid uses two triangles.
-        // Each triangle requires three vertex indices.
-
-        // Calculate the total number of triangles.
-        // 200 x 200 x 2 equals 80,000 triangles.
-        int totalTriangles = _resolution * _resolution * 2;
-
-        // Create an array to store triangle vertex indices.
-        // 80,000 triangles require 240,000 indices.
-        int[] indices = new int[totalTriangles * 3];
-
-        // Tracks the next available position in the index array.
-        int triangleIndex = 0;
-
-
-        // =====================================================
-        // SECTION 8: CONNECT VERTICES INTO TRIANGLES
-        // =====================================================
-        //
-        // Unlike our vertex loops, these loops use less than
-        // instead of less than or equal to.
-        //
-        // This prevents us from accessing vertices outside
-        // the boundaries of our terrain grid.
-
-        for (int z = 0; z < _resolution; z++)
-        {
-            for (int x = 0; x < _resolution; x++)
-            {
-                // Calculate the four corner indices
-                // of the current terrain square.
-
-                int topLeft = z * verticesPerSide + x;
-
-                int topRight = topLeft + 1;
-
-                int bottomLeft = topLeft + verticesPerSide;
-
-                int bottomRight = bottomLeft + 1;
-
-
-                // FIRST TRIANGLE
-                //
-                // Connect the top-left, top-right
-                // and bottom-left vertices.
-
-                indices[triangleIndex++] = topLeft;
-                indices[triangleIndex++] = topRight;
-                indices[triangleIndex++] = bottomLeft;
-
-
-                // SECOND TRIANGLE
-                //
-                // Connect the top-right, bottom-right
-                // and bottom-left vertices.
-                //
-                // The order of these indices determines
-                // which direction the triangle faces.
-
-                indices[triangleIndex++] = topRight;
-                indices[triangleIndex++] = bottomRight;
-                indices[triangleIndex++] = bottomLeft;
-            }
-        }
-
-
-        // =====================================================
+        // ==================================================
         // SECTION 9: BUILD THE TERRAIN MESH
-        // =====================================================
-        //
-        // A mesh is a collection of vertices and triangles
-        // that forms a visible 3D object.
-        //
-        // SurfaceTool is a Godot class that helps us
-        // construct meshes programmatically.
+        // ==================================================
 
-        // Create a new SurfaceTool object.
-        SurfaceTool surfaceTool = new SurfaceTool();
-
-        // Tell SurfaceTool that we are constructing triangles.
-        surfaceTool.Begin(Mesh.PrimitiveType.Triangles);
-
-
-        // A foreach loop visits every element in a collection.
-        // Add every generated vertex to our SurfaceTool.
-
-        foreach (Vector3 vertex in vertices)
-        {
-            surfaceTool.AddVertex(vertex);
-        }
-
-
-        // Add every triangle index to our SurfaceTool.
-        // These indices determine how vertices are connected.
-
-        foreach (int vertexIndex in indices)
-        {
-            surfaceTool.AddIndex(vertexIndex);
-        }
-
-
-        // Generate surface normals.
-        // Normals describe the direction a surface faces.
-        // Godot uses them to calculate lighting and shading.
-
-        surfaceTool.GenerateNormals();
-
-        // Commit converts our generated data into an actual mesh.
-        ArrayMesh terrainMesh = surfaceTool.Commit();
-
+        // Build a mesh using our generated arrays.
+        ArrayMesh terrainMesh = BuildTerrainMesh(
+            vertices,
+            indices);
 
         // =====================================================
         // SECTION 10: CREATE THE VISIBLE TERRAIN
@@ -349,40 +167,12 @@ public partial class Terrain : Node3D
         terrainVisual.Mesh = terrainMesh;
 
 
-        // =====================================================
-        // SECTION 11: LOAD AND APPLY THE GRASS MATERIAL
-        // =====================================================
-        //
-        // Resources are reusable Godot assets.
-        // Our Grass.tres resource contains our grass textures
-        // and material settings.
-        //
-        // GD.Load<T>() loads a resource of the specified type.
-        // The angle brackets specify the expected resource type.
+        // ==================================================
+        // SECTION 11: APPLY GRASS MATERIAL
+        // ==================================================
 
-        StandardMaterial3D grassMaterial =
-            GD.Load<StandardMaterial3D>(
-                "res://Assets/Materials/Grass.tres"
-            );
-
-
-        // Check whether the material loaded successfully.
-        // null represents the absence of an object reference.
-        // != means "not equal to".
-
-        if (grassMaterial != null)
-        {
-            // Apply the grass material to the entire terrain.
-            terrainVisual.MaterialOverride = grassMaterial;
-
-            // Report success in the Output panel.
-            GD.Print("Grass material applied successfully.");
-        }
-        else
-        {
-            // Report an error if the resource could not be loaded.
-            GD.PushError("Unable to load grass material.");
-        }
+        // Apply our saved grass material to the terrain.
+        ApplyGrassMaterial(terrainVisual);
 
 
         // =====================================================
@@ -398,19 +188,12 @@ public partial class Terrain : Node3D
         AddChild(terrainVisual);
 
 
-        // =====================================================
+        // ==================================================
         // SECTION 13: GENERATE TERRAIN COLLISION
-        // =====================================================
-        //
-        // A visible mesh does not automatically have collision.
-        // Without collision, our player would fall through it.
-        //
-        // CreateTrimeshCollision generates a static physics body
-        // and collision shape based on the terrain triangles.
+        // ==================================================
 
-        terrainVisual.CreateTrimeshCollision();
-
-        GD.Print("Terrain collision generated.");
+        // Generate physics collision for our terrain.
+        CreateTerrainCollision(terrainVisual);
 
 
         // =====================================================
@@ -426,8 +209,6 @@ public partial class Terrain : Node3D
 
         GD.Print($"Total vertices: {vertices.Length}");
 
-        GD.Print($"Generated vertices: {index}");
-
         GD.Print($"Vertex 0: {vertices[0]}");
 
         GD.Print($"Vertex 1: {vertices[1]}");
@@ -442,18 +223,13 @@ public partial class Terrain : Node3D
 
         GD.Print($"Total indices: {indices.Length}");
 
-        GD.Print($"Generated indices: {triangleIndex}");
-
         GD.Print("Terrain generation complete.");
-        
+
         // Stop measuring now that terrain generation is complete.
         terrainTimer.Stop();
 
-// Display the total elapsed time in milliseconds.
-        GD.Print(
-            $"Terrain generation time: " +
-            $"{terrainTimer.ElapsedMilliseconds} ms"
-        );
+        // Display the total elapsed time in milliseconds.
+        GD.Print($"Terrain generation time: {terrainTimer.ElapsedMilliseconds} ms");
     }
 
 
@@ -539,12 +315,12 @@ public partial class Terrain : Node3D
         );
     }
     // ==================================================
-// SECTION 16: VALIDATE TERRAIN SETTINGS
-// ==================================================
+    // SECTION 16: VALIDATE TERRAIN SETTINGS
+    // ==================================================
 
-// Checks whether our terrain settings are valid.
-// Returns true if terrain generation can proceed.
-// Returns false if an invalid setting is detected.
+    // Checks whether our terrain settings are valid.
+    // Returns true if terrain generation can proceed.
+    // Returns false if an invalid setting is detected.
     private bool ValidateTerrainSettings()
     {
         // Terrain must have a positive physical size.
@@ -591,5 +367,208 @@ public partial class Terrain : Node3D
 
         // All validation checks passed.
         return true;
+    }
+    // ==================================================
+    // SECTION 17: CONFIGURE PROCEDURAL NOISE
+    // ==================================================
+
+    // Creates and returns a configured noise generator.
+    private FastNoiseLite ConfigureNoise()
+    {
+        // Create a new FastNoiseLite object.
+        FastNoiseLite noise = new FastNoiseLite();
+
+        // Set the seed for repeatable terrain generation.
+        noise.Seed = _seed;
+
+        // Control the size and frequency of our hills.
+        noise.Frequency = _noiseFrequency;
+
+        // Use smooth procedural noise.
+        noise.NoiseType =
+            FastNoiseLite.NoiseTypeEnum.SimplexSmooth;
+
+        // Return the configured object.
+        return noise;
+    }
+
+    // ==================================================
+    // SECTION 18: GENERATE TERRAIN VERTICES
+    // ==================================================
+
+    // Generates and returns all terrain vertices.
+    private Vector3[] GenerateVertices(
+        FastNoiseLite noise,
+        int verticesPerSide,
+        float spacing,
+        float halfSize)
+    {
+        // Calculate the total number of vertices needed.
+        int totalVertices = verticesPerSide * verticesPerSide;
+
+        // Create an array to store our terrain vertices.
+        Vector3[] vertices = new Vector3[totalVertices];
+
+        // Track our current position in the array.
+        int index = 0;
+
+        // Loop through each row of the terrain.
+        for (int z = 0; z < verticesPerSide; z++)
+        {
+            // Loop through each column of the terrain.
+            for (int x = 0; x < verticesPerSide; x++)
+            {
+                // Calculate the horizontal world coordinates.
+                float worldX = x * spacing - halfSize;
+                float worldZ = z * spacing - halfSize;
+
+                // Calculate the height using procedural noise.
+                float height = noise.GetNoise2D(
+                    worldX, worldZ) * _heightMultiplier;
+
+                // Flatten the central building area.
+                height = FlattenBuildingArea(
+                    worldX, worldZ, height);
+
+                // Store the completed vertex in our array.
+                vertices[index] = new Vector3(
+                    worldX, height, worldZ);
+
+                // Advance to the next array position.
+                index++;
+            }
+        }
+
+        // Return the completed array to the calling method.
+        return vertices;
+    }
+
+    // ==================================================
+    // SECTION 19: GENERATE TERRAIN INDICES
+    // ==================================================
+
+    // Connects terrain vertices into triangles and
+    // returns the completed array of vertex indices.
+    private int[] GenerateIndices(int verticesPerSide)
+    {
+        // Calculate the total number of triangles.
+        int totalTriangles = _resolution * _resolution * 2;
+
+        // Each triangle requires three vertex indices.
+        int[] indices = new int[totalTriangles * 3];
+
+        // Track our current position in the index array.
+        int triangleIndex = 0;
+
+        // Loop through each row of terrain squares.
+        for (int z = 0; z < _resolution; z++)
+        {
+            // Loop through each column of terrain squares.
+            for (int x = 0; x < _resolution; x++)
+            {
+                // Identify the four corners of the square.
+                int topLeft = z * verticesPerSide + x;
+                int topRight = topLeft + 1;
+                int bottomLeft = topLeft + verticesPerSide;
+                int bottomRight = bottomLeft + 1;
+
+                // Create the first triangle.
+                indices[triangleIndex++] = topLeft;
+                indices[triangleIndex++] = topRight;
+                indices[triangleIndex++] = bottomLeft;
+
+                // Create the second triangle.
+                indices[triangleIndex++] = topRight;
+                indices[triangleIndex++] = bottomRight;
+                indices[triangleIndex++] = bottomLeft;
+            }
+        }
+
+        // Return the completed index array.
+        return indices;
+    }
+
+    // ==================================================
+    // SECTION 20: BUILD TERRAIN MESH
+    // ==================================================
+
+    // Combines terrain vertices and indices into
+    // a completed three-dimensional mesh.
+    private ArrayMesh BuildTerrainMesh(
+        Vector3[] vertices,
+        int[] indices)
+    {
+        // Create a Godot SurfaceTool object.
+        SurfaceTool surfaceTool = new SurfaceTool();
+
+        // Tell Godot we are building a triangle mesh.
+        surfaceTool.Begin(Mesh.PrimitiveType.Triangles);
+
+        // Add every vertex to the surface.
+        foreach (Vector3 vertex in vertices)
+        {
+            surfaceTool.AddVertex(vertex);
+        }
+
+        // Add every index to connect the vertices.
+        foreach (int vertexIndex in indices)
+        {
+            surfaceTool.AddIndex(vertexIndex);
+        }
+
+        // Generate normals for correct lighting.
+        surfaceTool.GenerateNormals();
+
+        // Convert the surface into an ArrayMesh.
+        ArrayMesh terrainMesh = surfaceTool.Commit();
+
+        // Return the completed terrain mesh.
+        return terrainMesh;
+    }
+
+    // ==================================================
+    // SECTION 21: APPLY GRASS MATERIAL
+    // ==================================================
+
+    // Loads and applies our saved grass material
+    // to the supplied terrain mesh instance.
+    private void ApplyGrassMaterial(
+        MeshInstance3D terrainVisual)
+    {
+        // Load our saved grass material from disk.
+        StandardMaterial3D grassMaterial =
+            GD.Load<StandardMaterial3D>(
+                "res://Assets/Materials/Grass.tres");
+
+        // Check whether the material loaded successfully.
+        if (grassMaterial != null)
+        {
+            // Apply the material to our terrain object.
+            terrainVisual.MaterialOverride = grassMaterial;
+
+            // Report successful material application.
+            GD.Print("Grass material applied successfully.");
+        }
+        else
+        {
+            // Report an error if the material cannot be loaded.
+            GD.PushError("Unable to load grass material.");
+        }
+    }
+
+    // ==================================================
+    // SECTION 22: CREATE TERRAIN COLLISION
+    // ==================================================
+
+    // Generates a physics collision surface that
+    // matches the visible terrain mesh.
+    private void CreateTerrainCollision(
+        MeshInstance3D terrainVisual)
+    {
+        // Generate collision geometry from the terrain mesh.
+        terrainVisual.CreateTrimeshCollision();
+
+        // Report that collision generation has completed.
+        GD.Print("Terrain collision generated.");
     }
 }

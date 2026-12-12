@@ -82,4 +82,4 @@ mesh = SubResource("BoxMesh_4547p")
 
 [node name="Terrain" type="Node3D" parent="." unique_id=516417036]
 script = ExtResource("5_g52mw")
-_resolution = 500
+_resolution = 400
