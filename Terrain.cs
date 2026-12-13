@@ -56,6 +56,16 @@ public partial class Terrain : Node3D
     // Elevation of our flat building area.
     // Zero places the farmyard at Y = 0.
     [Export] private float _flatAreaHeight = 0.0f;
+    
+    
+    // =========================================================
+    // TERRAIN RUNTIME DATA
+    // =========================================================
+
+    // Stores our configured noise generator so other
+    // methods within the Terrain class can reuse it.
+    private FastNoiseLite _terrainNoise = null!;
+
 
 
     // =========================================================
@@ -114,8 +124,8 @@ public partial class Terrain : Node3D
         // SECTION 5: CONFIGURE PROCEDURAL NOISE
         // ==================================================
 
-        // Call our reusable noise configuration method.
-        FastNoiseLite noise = ConfigureNoise();
+        // Configure and store our reusable noise generator.
+        _terrainNoise = ConfigureNoise();
 
 
         // =====================================================
@@ -124,7 +134,7 @@ public partial class Terrain : Node3D
         //
         // Generate and receive our completed vertex array.
         Vector3[] vertices = GenerateVertices(
-            noise,
+            _terrainNoise,
             verticesPerSide,
             spacing,
             halfSize);
@@ -224,6 +234,15 @@ public partial class Terrain : Node3D
         GD.Print($"Total indices: {indices.Length}");
 
         GD.Print("Terrain generation complete.");
+        
+        
+    // Test our reusable terrain height method.
+        GD.Print($"Farm center height: {GetTerrainHeight(0, 0):F2} m");
+
+        GD.Print($"Farmyard height: {GetTerrainHeight(20, 20):F2} m");
+
+        GD.Print($"Hillside height: {GetTerrainHeight(70, 70):F2} m");
+
 
         // Stop measuring now that terrain generation is complete.
         terrainTimer.Stop();
@@ -571,4 +590,30 @@ public partial class Terrain : Node3D
         // Report that collision generation has completed.
         GD.Print("Terrain collision generated.");
     }
+    
+// ==================================================
+// SECTION 23: GET TERRAIN HEIGHT
+// ==================================================
+
+// Calculates the procedural terrain elevation
+// at the supplied horizontal coordinates.
+//
+// Other classes can call this public method
+// to determine the expected terrain height.
+    public float GetTerrainHeight(
+        float worldX,
+        float worldZ)
+    {
+        // Calculate the original procedural elevation.
+        float height = _terrainNoise.GetNoise2D(
+            worldX, worldZ) * _heightMultiplier;
+
+        // Apply our existing farmyard flattening logic.
+        height = FlattenBuildingArea(
+            worldX, worldZ, height);
+
+        // Return the calculated elevation.
+        return height;
+    }
+
 }
